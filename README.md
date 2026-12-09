@@ -1,6 +1,6 @@
 # Apifox MCP Server
 
-用 Go 实现的本地 stdio MCP 服务。Codex 通过三个工具查询、修改和核对 Apifox 接口文档。服务调用官方 Apifox CLI，沿用 CLI 当前登录账号的项目和分支权限。
+用 Go 实现的本地 stdio MCP 服务。Codex 可以列出 Apifox 项目，查询、修改和核对接口文档。服务调用官方 Apifox CLI，沿用 CLI 当前登录账号的项目和分支权限。
 
 ## 依赖
 
@@ -50,6 +50,12 @@ APIFOX_CLI_PATH = "/absolute/path/to/apifox"
 `APIFOX_CLI_PATH` 可省略，服务会从自己的 `PATH` 查找 `apifox`。通过 npm 安装的 CLI 还需要在该 `PATH` 中找到 `node`。各 CLI 子命令的执行超时为 30 秒。
 
 ## 在 Codex 中使用
+
+### 列出项目
+
+`apifox_list_projects` 接受 `{}`，返回当前登录账号可访问的项目。传入 `{"teamId": 123456}` 可按团队筛选。每个项目包含 `id`、`name` 和 `description`，其中 `id` 可用作接口工具的 `projectId`。
+
+### 编辑接口文档
 
 可以直接告诉 Codex：“在 Apifox 项目 123456 的 api-review 分支查找 GET /api/users/{id}，把接口描述改成‘按用户 ID 查询详情’，然后从同一分支回读验证。”
 
@@ -127,7 +133,7 @@ APIFOX_CLI_PATH = "/absolute/path/to/apifox"
 | --- | --- |
 | Codex 启动 MCP 失败 | 检查二进制路径、执行权限和 `APIFOX_CLI_PATH`，并确认 MCP 进程能找到 `node`。 |
 | Apifox 返回认证或权限错误 | 用运行 MCP 服务的账号执行 `apifox auth status` 和 `apifox project list`，检查登录状态和分支权限。 |
-| 找不到分支或接口 | 核对项目 ID 和分支，检查路径大小写及模板参数名。所有工具都必须提供分支，主分支也应显式传入 `main`。 |
+| 找不到分支或接口 | 核对项目 ID 和分支，检查路径大小写及模板参数名。接口工具都必须提供分支，主分支也应显式传入 `main`。 |
 | 更新字段校验失败 | 查看工具返回的错误和字段路径。可用 `apifox cli-schema get endpoint-update` 查看本机 CLI 支持的原生字段和数据结构。 |
 | MCP 已加载但版本较旧 | 重新编译二进制，再新开 Codex 会话以启动新进程。 |
 

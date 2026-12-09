@@ -31,6 +31,20 @@ func (s scope) flags() ([]string, error) {
 	return []string{"--project", strconv.FormatInt(s.ProjectID, 10), "--branch=" + s.Branch}, nil
 }
 
+type listProjectsInput struct {
+	TeamID *int64 `json:"teamId,omitempty" jsonschema:"可选的 Apifox 团队 ID，省略时列出当前账号可访问的项目"`
+}
+
+type projectSummary struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type listProjectsOutput struct {
+	Projects []projectSummary `json:"projects"`
+}
+
 type findInput struct {
 	scope
 	Method string `json:"method" jsonschema:"HTTP 方法，例如 GET"`
@@ -67,6 +81,14 @@ type difference struct {
 func newServer(c cli) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "apifox-mcp-server", Version: "0.1.0"}, nil)
 	mcp.AddTool(server, &mcp.Tool{
+		Name:        "apifox_list_projects",
+		Description: "列出当前 Apifox 账号可访问的项目，支持按团队 ID 筛选。返回项目 ID、名称和描述。",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolPointer(true)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listProjectsInput) (*mcp.CallToolResult, listProjectsOutput, error) {
+		out, err := c.listProjects(ctx, in)
+		return nil, out, err
+	})
+	mcp.AddTool(server, &mcp.Tool{
 		Name:        "apifox_find_endpoint",
 		Description: "按项目、分支、方法和路径精确定位接口并返回当前定义。若有重名路由，返回候选接口。",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolPointer(true)},
@@ -94,6 +116,25 @@ func newServer(c cli) *mcp.Server {
 }
 
 func boolPointer(value bool) *bool { return &value }
+
+func (c cli) listProjects(ctx context.Context, in listProjectsInput) (listProjectsOutput, error) {
+	var out listProjectsOutput
+	args := []string{"project", "list"}
+	if in.TeamID != nil {
+		if *in.TeamID <= 0 {
+			return out, errors.New("teamId 必须为正整数")
+		}
+		args = append(args, "--team", strconv.FormatInt(*in.TeamID, 10))
+	}
+	data, err := c.run(ctx, args...)
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal(data, &out.Projects); err != nil || out.Projects == nil {
+		return out, errors.New("CLI 未返回有效的项目列表")
+	}
+	return out, nil
+}
 
 func (c cli) find(ctx context.Context, in findInput) (map[string]any, error) {
 	flags, err := in.flags()
